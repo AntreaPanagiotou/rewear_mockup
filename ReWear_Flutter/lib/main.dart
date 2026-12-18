@@ -1,10 +1,10 @@
-// ReWear the Unexpected — V2 (HW2: Mockup V2)
+// ReWear the Unexpected — HW3 (V2 UI + trained CART ranking)
 // Run on Windows / VS Code (PowerShell), inside the folder that contains pubspec.yaml:
 //    C:\src\flutter\bin\flutter.bat pub get
 //    C:\src\flutter\bin\flutter.bat run -d edge
 // Phone preview in Edge: F12, then Ctrl+Shift+M. While running: r = hot reload, R = hot restart.
 //
-// V2 changes (see REPORT.md in the repository root):
+// Retained V2 features:
 //  - object categories + 3-column grid (less scrolling)
 //  - accent-insensitive search (Greek tonos), searches both languages
 //  - step-by-step instructions with time estimate for every idea
@@ -19,6 +19,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'recommendation_model.dart';
 
 void main() => runApp(const ReWearApp());
 
@@ -33,8 +34,12 @@ const lavender = Color(0xFFEAE4F4);
 const uiLabels = <String, List<String>>{
   'ui.infoTitle': ["Τι είναι το ReWear;", "What is ReWear?"],
   'ui.infoIntro': ["Μεταμόρφωσε αντικείμενα που ήδη έχεις σε απρόσμενα αξεσουάρ. Διάλεξε αντικείμενο, περίσταση και στυλ και ανακάλυψε ιδέες!", "Turn objects you already own into unexpected accessories. Choose an object, occasion and style to discover new ideas."],
-  'ui.infoDisclaimer': ["Αυτή είναι η δεύτερη έκδοση (V2) του διαδραστικού mockup. Οι προτάσεις προέρχονται από συνθετικό dataset και οι εικόνες είναι σχηματικές εικονογραφήσεις. Δεν υπάρχει ακόμη εκπαιδευμένο recommender ή αναγνώριση εικόνας.", "This is the second version (V2) of the interactive mockup. Suggestions come from a synthetic dataset and the pictures are schematic illustrations. No trained recommender or image recognition is implemented yet."],
-  'ui.whatsNew': ["Νέο στο V2: κατηγορίες αντικειμένων, βήμα-βήμα οδηγίες, εικονογραφήσεις, προτεινόμενες ιδέες και αποθήκευση αγαπημένων.", "New in V2: object categories, step-by-step instructions, illustrations, suggested ideas and saved favourites that persist."],
+  'ui.infoDisclaimer': ["HW3: Η κατάταξη γίνεται με εκπαιδευμένο Decision Tree σε συνθετικά δεδομένα, όχι με πραγματικές αξιολογήσεις χρηστών. Οι εικόνες είναι σχηματικές. Δεν υπάρχει αναγνώριση εικόνας.", "HW3: Ideas are ranked by a Decision Tree trained on synthetic labels, not real user ratings. Illustrations are schematic. Image recognition is not implemented."],
+  'ui.modelFallback': ["Το μοντέλο δεν φορτώθηκε: χρησιμοποιείται η παλιά κατάταξη V2.", "Model unavailable: using the original V2 ranking."],
+  'ui.noExactPreference': ["Δεν υπάρχει ιδέα που να ταιριάζει ακριβώς και στην περίσταση και στο στυλ. Θα εμφανιστούν οι πλησιέστερες διαθέσιμες προτάσεις.", "No idea matches both your occasion and style exactly. We will show the closest available alternatives."],
+  'ui.noExactResult': ["Δεν βρέθηκε ακριβής αντιστοίχιση για τις δύο επιλογές. Οι ιδέες παρακάτω είναι εναλλακτικές.", "No exact match for both choices; the ideas below are alternatives."],
+  'ui.modelNote': ["Η κατάταξη βασίζεται σε μοντέλο εκπαιδευμένο με συνθετικά δεδομένα.", "Ranking uses a model trained on synthetic data."],
+  'ui.whatsNew': ["Η HW3 διατηρεί τις λειτουργίες της V2 και προσθέτει κατάταξη ιδεών με εκπαιδευμένο Decision Tree.", "HW3 retains the V2 features and adds ranking with a trained Decision Tree."],
   'ui.ok': ["Κατάλαβα!", "Got it"],
   'ui.savedTooltip': ["Αποθηκευμένα", "Saved"],
   'ui.infoTooltip': ["Πληροφορίες", "About"],
@@ -330,6 +335,7 @@ class _ReWearHomeState extends State<ReWearHome> {
   String categoryLabel(String k) => tr('cat.$k');
 
   List<Idea> ideas = [];
+  RecommendationModel? recommendationModel;
   bool loading = true;
   int page = 0; // 0 welcome, 1 object, 2 preferences, 3 results, 4 saved
   int pageBeforeSaved = 0;
@@ -355,6 +361,13 @@ class _ReWearHomeState extends State<ReWearHome> {
 
   Future<void> _load() async {
     try {
+      // Load independently: catalogue remains usable if the model asset is invalid.
+      RecommendationModel? model;
+      try {
+        model = await RecommendationModel.load();
+      } catch (e) {
+        debugPrint('ReWear model unavailable; using V2 fallback: $e');
+      }
       final raw = await rootBundle.loadString('assets/data/recommendations.json');
       final decoded = jsonDecode(raw);
       if (decoded is! List) throw const FormatException('Expected a JSON list');
@@ -369,6 +382,7 @@ class _ReWearHomeState extends State<ReWearHome> {
       if (!mounted) return;
       setState(() {
         ideas = loaded;
+        recommendationModel = model;
         saved.addAll(savedIds);
         appLanguage = lang;
         loading = false;
@@ -409,12 +423,33 @@ class _ReWearHomeState extends State<ReWearHome> {
 
   List<Idea> get objectIdeas => ideas.where((i) => i.objectId == chosenObject).toList();
 
-  int _score(Idea i) => (occasion != 'any' && i.occasion == occasion ? 4 : 0) +
+  // Original V2 rule, kept ONLY as an explicit fallback on model load failure.
+  int _fallbackScore(Idea i) => (occasion != 'any' && i.occasion == occasion ? 4 : 0) +
     (style != 'any' && i.style == style ? 3 : 0) + (i.difficulty == 'easy' ? 1 : 0);
+
+  int _modelClass(Idea i) => recommendationModel!.predict(
+    requestedOccasion: occasion, requestedStyle: style,
+    ideaOccasion: i.occasion, ideaStyle: i.style);
+
+  int _compareIdeas(Idea a, Idea b) {
+    if (recommendationModel == null) {
+      final old = _fallbackScore(b).compareTo(_fallbackScore(a));
+      if (old != 0) return old;
+    } else {
+      final byModel = _modelClass(b).compareTo(_modelClass(a));
+      if (byModel != 0) return byModel;
+    }
+    // These are UI tie-breakers, NOT learned predictions.
+    final byDifficulty = (a.difficulty == 'easy' ? 0 : 1)
+        .compareTo(b.difficulty == 'easy' ? 0 : 1);
+    if (byDifficulty != 0) return byDifficulty;
+    final byMinutes = a.minutes.compareTo(b.minutes);
+    return byMinutes != 0 ? byMinutes : a.id.compareTo(b.id);
+  }
 
   List<Idea> get ranked {
     final candidates = objectIdeas;
-    candidates.sort((a, b) => _score(b).compareTo(_score(a)));
+    candidates.sort(_compareIdeas);
     return candidates;
   }
 
@@ -427,7 +462,7 @@ class _ReWearHomeState extends State<ReWearHome> {
       return o && s;
     }
     final list = ideas.where((i) => i.objectId != chosenObject && matches(i)).toList();
-    list.sort((a, b) => _score(b).compareTo(_score(a)));
+    list.sort(_compareIdeas);
     return list.take(6).toList();
   }
 
@@ -478,6 +513,10 @@ class _ReWearHomeState extends State<ReWearHome> {
           child: Text(tr('ui.whatsNew'), style: const TextStyle(color: plum, fontWeight: FontWeight.w600))),
         const SizedBox(height: 12),
         Text(tr('ui.infoDisclaimer'), style: const TextStyle(color: muted)),
+        if (recommendationModel == null) ...[
+          const SizedBox(height: 8),
+          Text(tr('ui.modelFallback'), style: const TextStyle(color: muted)),
+        ],
         const SizedBox(height: 18),
         SizedBox(width: double.infinity, child: FilledButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('ui.ok')))),
       ]))),
@@ -662,6 +701,8 @@ class _ReWearHomeState extends State<ReWearHome> {
     final occ = occasionKeys.where((k) => k == 'any' || available.any((i) => i.occasion == k)).toList();
     final sty = styleKeys.where((k) => k == 'any' || available.any((i) => i.style == k)).toList();
     final sample = objectSamples[chosenObject];
+    final hasExactMatch = occasion == 'any' || style == 'any' ||
+        available.any((i) => i.occasion == occasion && i.style == style);
     return ListView(padding: const EdgeInsets.fromLTRB(24, 16, 24, 30), children: [
       Text(tr('ui.step2'), style: const TextStyle(color: plum, fontWeight: FontWeight.w700, letterSpacing: 1.5, fontSize: 12)),
       const SizedBox(height: 9),
@@ -679,6 +720,15 @@ class _ReWearHomeState extends State<ReWearHome> {
       _choiceGroup(tr('ui.occasionQuestion'), occ, occasion, occasionLabel, (v) => setState(() => occasion = v)),
       const SizedBox(height: 27),
       _choiceGroup(tr('ui.styleQuestion'), sty, style, styleLabel, (v) => setState(() => style = v)),
+      if (!hasExactMatch) ...[
+        const SizedBox(height: 14),
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Icon(Icons.info_outline_rounded, size: 19, color: plum),
+          const SizedBox(width: 8),
+          Expanded(child: Text(tr('ui.noExactPreference'),
+              style: const TextStyle(fontSize: 12, color: muted))),
+        ]),
+      ],
       const SizedBox(height: 30),
       FilledButton.icon(onPressed: () => setState(() => page = 3),
         icon: const Icon(Icons.auto_awesome_rounded), label: Text(tr('ui.showIdeas'))),
@@ -720,6 +770,8 @@ class _ReWearHomeState extends State<ReWearHome> {
   Widget _results() {
     final results = ranked;
     final more = moreIdeas;
+    final hasExactMatch = occasion == 'any' || style == 'any' ||
+        results.any((i) => i.occasion == occasion && i.style == style);
     final filterText = [if (occasion != 'any') occasionLabel(occasion), if (style != 'any') styleLabel(style)].join(' · ');
     return ListView(padding: const EdgeInsets.fromLTRB(24, 16, 24, 28), children: [
       Text(tr('ui.step3'), style: const TextStyle(color: plum, fontWeight: FontWeight.w700, letterSpacing: 1.5, fontSize: 12)),
@@ -728,7 +780,11 @@ class _ReWearHomeState extends State<ReWearHome> {
       const SizedBox(height: 8),
       Text(en ? 'Found ${results.length} ideas for: ${objectName(chosenObject)}' : 'Βρήκαμε ${results.length} ιδέες για: ${objectName(chosenObject)}', style: const TextStyle(color: muted)),
       const SizedBox(height: 6),
-      Text(tr('ui.resultsNote'), style: const TextStyle(color: muted, fontSize: 12)),
+      Text(recommendationModel == null ? tr('ui.modelFallback') : tr('ui.modelNote'), style: const TextStyle(color: muted, fontSize: 12)),
+      if (!hasExactMatch) ...[
+        const SizedBox(height: 8),
+        Text(tr('ui.noExactResult'), style: const TextStyle(color: plum, fontWeight: FontWeight.w600, fontSize: 12)),
+      ],
       const SizedBox(height: 16),
       ...results.asMap().entries.map((e) => _ideaCard(e.value, e.key)),
       if (more.isNotEmpty) ...[
