@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from generate_synthetic_data import generate, make_row, label_for, OCCASIONS, STYLES, CSV_COLUMNS, TARGET_LABEL_COUNTS
 
-SOURCE = Path(__file__).parent / 'data' / 'recommendations.json'
+SOURCE = Path(__file__).resolve().parent.parent / 'ReWear_Flutter' / 'assets' / 'data' / 'recommendations.json'
 
 class Stage2Tests(unittest.TestCase):
     @classmethod
