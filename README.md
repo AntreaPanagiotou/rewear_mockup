@@ -34,9 +34,8 @@ ml/
   data/                                4,000-row CSV, catalogue, manifest
   models/                              joblib model, JSON tree, metrics, split IDs
   test_*.py                            Generator/training unit tests
-verification/                          Independent Python integration/audit tests
+audit tests
 README.md                              This file
-STAGE6_DELIVERY_NOTES.md               Deliverables and known issues
 ```
 
 **Packaging note:** The supplied HW3 package contains updated Flutter source/assets/configuration and ML files; it is intended to be **merged into the existing ReWear Flutter repository**, preserving its generated platform folders (`web/`, `android/`, `ios/`, etc.) and any existing Git files. These platform files were not provided for this package, so the ZIP alone must not be described as a fully scaffolded standalone Flutter project. In VS Code, work from the existing `ReWear_Flutter` folder containing `pubspec.yaml`.
@@ -56,7 +55,7 @@ Labels use *designed* compatibility relationships: exact occasion/style match, o
 Regenerate the CSV from the `ml/` directory:
 
 ```powershell
-python generate_synthetic_data.py --source data/recommendations.json --output data/synthetic_relevance.csv --manifest data/dataset_manifest.json --rows 4000
+python generate_synthetic_data.py --source ../ReWear_Flutter/assets/data/recommendations.json --output data/synthetic_relevance.csv --manifest data/dataset_manifest.json --rows 4000
 ```
 
 ## Training and evaluation
@@ -107,21 +106,13 @@ These verify the consistency of the catalogue, exported tree and simulated integ
 1. **Favourites do not persist across restart in the user's tested environment.** During a session they display and can be saved. Existing `shared_preferences` read/write code remains in place; persistence was not repaired or root-caused. For this mockup, persistent favourites were not required by the team's agreed scope. Do not claim permanent storage works. Possible future investigation: browser origin/storage settings, private browsing/storage restrictions, and consistent launch URL; verify changes experimentally.
 2. **Some occasion/style combinations have no exact match.** Of 283 fully specified combinations allowed by per-object filters, 165 lack a simultaneous exact-match idea. Mitigation implemented: Greek/English notice on the options and results screens and ranked alternative suggestions; examples were tested in Edge.
 3. **No genuine user-preference validation.** Synthetic labels encode explicit design rules, so 100% synthetic test performance is not a real-world recommendation quality estimate. Mitigation: group-disjoint holdout, class-level reports and this disclosure. Actual evaluation would need independent users or expert ratings.
-4. **Open-ended `any` selection may be uninformative.** The aggregation rule can tie all ideas, so results rely on secondary ordering. This is deliberately documented rather than presented as learned personalization.
-5. **Deployment not yet verified.** A new production/web build and updated GitHub Pages deployment were not confirmed. Run build/deployment checks before claiming the public website has been updated.
-
-## Submission / GitHub
-
-Merge the files from this package into the existing repository. Keep the existing platform folders and other project files. From the repository root, review `git status`, then commit and push changes to the team's GitHub branch/repository **only after verifying what is being committed**. A suggested commit message is `HW3: integrate trained decision tree recommender and documentation`.
-
-The preparation of this ZIP **does not push anything to GitHub**. See `STAGE6_DELIVERY_NOTES.md` for the final checklist.
 
 
 ---
 
 ## Ελληνικά — Εργασία 3
 
-**Κατάσταση:** Διαδραστικό **mockup** σε Flutter για την HW3, όχι ολοκληρωμένη εφαρμογή παραγωγής. Διατηρείται το περιβάλλον της V2 και χρησιμοποιείται εκπαιδευμένο Δέντρο Αποφάσεων (Decision Tree / CART) για την κατάταξη υπαρχουσών ιδεών επαναχρησιμοποίησης και δημιουργικής μετατροπής αντικειμένων. Το αποθετήριο περιλαμβάνει παραγωγή συνθετικών δεδομένων, κώδικα εκπαίδευσης, εξαγόμενο μοντέλο, ενσωμάτωση στο Flutter και ελέγχους.
+**Κατάσταση:** Διαδραστικό **mockup** σε Flutter για την HW3, όχι ολοκληρωμένη εφαρμογή παραγωγής. Διατηρείται το περιβάλλον από V2 και χρησιμοποιείται εκπαιδευμένο Δέντρο Αποφάσεων (Decision Tree / CART) για την κατάταξη υπαρχουσών ιδεών επαναχρησιμοποίησης και δημιουργικής μετατροπής αντικειμένων. Το αποθετήριο περιλαμβάνει παραγωγή συνθετικών δεδομένων, κώδικα εκπαίδευσης, εξαγόμενο μοντέλο, ενσωμάτωση στο Flutter και ελέγχους.
 
 ### Τι κάνει το mockup
 
@@ -149,9 +140,7 @@ ml/
   data/                                CSV 4.000 εγγραφών, κατάλογος, manifest
   models/                              joblib, JSON, μετρικές, χωρισμός δεδομένων
   test_*.py                            Έλεγχοι Python
-verification/                          Ανεξάρτητοι έλεγχοι ενσωμάτωσης
 README.md                              Τεκμηρίωση σε δύο γλώσσες
-STAGE6_DELIVERY_NOTES.md               Παραδοτέα και γνωστά ζητήματα
 ```
 
 **Σημείωση για το πακέτο:** Το ZIP περιλαμβάνει τον ενημερωμένο κώδικα, τα assets και τις ρυθμίσεις Flutter και πρέπει να **ενσωματωθεί στο υπάρχον repository**. Διατηρούμε τους υπάρχοντες φακέλους πλατφορμών (`web/`, `android/`, `ios/` κ.λπ.) και τα στοιχεία Git. Αυτοί οι φάκελοι δεν παρασχέθηκαν για τη δημιουργία του ZIP, συνεπώς δεν πρέπει να θεωρείται αυτοτελές πλήρες Flutter project. Στο VS Code εργαζόμαστε μέσα στον υπάρχοντα φάκελο `ReWear_Flutter` που περιέχει το `pubspec.yaml`.
@@ -222,11 +211,3 @@ python -m unittest discover -s verification -p "test_*.py" -v
 1. **Τα αγαπημένα δεν διατηρούνται μετά από επανεκκίνηση στο περιβάλλον όπου έγινε ο έλεγχος.** Κατά τη χρήση εμφανίζονται και αποθηκεύονται προσωρινά. Ο υπάρχων κώδικας ανάγνωσης/εγγραφής `shared_preferences` παραμένει, αλλά δεν διαγνώστηκε ούτε διορθώθηκε η αιτία. Η μόνιμη αποθήκευση δεν θεωρήθηκε απαραίτητη για το συγκεκριμένο mockup. Δεν ισχυριζόμαστε ότι η διατήρηση λειτουργεί. Μελλοντικός έλεγχος: ρυθμίσεις αποθήκευσης browser, ανώνυμη περιήγηση και συνέπεια της διεύθυνσης εκκίνησης.
 2. **Ορισμένοι συνδυασμοί περίστασης/στυλ δεν έχουν ακριβή αντιστοίχιση.** Από τους 283 διαθέσιμους πλήρως συγκεκριμένους συνδυασμούς ανά αντικείμενο, οι 165 δεν έχουν ιδέα που να ταιριάζει ταυτόχρονα και στα δύο κριτήρια. Προστέθηκε ενημέρωση στα ελληνικά και στα αγγλικά στις οθόνες επιλογών και αποτελεσμάτων, καθώς και εναλλακτικές ταξινομημένες ιδέες. Οι ενδεικτικές περιπτώσεις ελέγχθηκαν στον Edge.
 3. **Δεν έγινε αξιολόγηση με πραγματικές προτιμήσεις χρηστών.** Οι ετικέτες δημιουργήθηκαν με προκαθορισμένους κανόνες, συνεπώς το 100% στο συνθετικό test δεν εκφράζει πραγματική ποιότητα συστάσεων. Υπάρχει διαχωρισμός ανά αντικείμενο, αναφορά ανά κλάση και ρητή σχετική διευκρίνιση. Για πραγματική αξιολόγηση απαιτούνται ανεξάρτητες αξιολογήσεις χρηστών ή ειδικών.
-4. **Οι γενικές επιλογές `any` μπορεί να μην δίνουν διαφοροποιημένη κατάταξη.** Ο κανόνας συνδυασμού προβλέψεων μπορεί να οδηγήσει σε ισοβαθμία όλων των ιδεών και τότε καθορίζουν τη σειρά τα δευτερεύοντα κριτήρια. Αυτό τεκμηριώνεται αντί να παρουσιάζεται ως εξατομίκευση.
-5. **Δεν επαληθεύτηκε τελική δημοσίευση.** Δεν επιβεβαιώθηκαν νέο production/web build, ενημέρωση του GitHub Pages ή push. Απαιτείται έλεγχος build και διαδικασίας δημοσίευσης πριν δηλωθεί ότι η δημόσια έκδοση ενημερώθηκε.
-
-### Υποβολή μέσω GitHub
-
-Ενσωματώστε τα αρχεία του πακέτου στο υπάρχον repository και διατηρήστε τους αρχικούς φακέλους πλατφορμών και τα υπόλοιπα αρχεία. Ελέγξτε πρώτα `git status` και `git diff` και έπειτα πραγματοποιήστε commit/push στο σωστό repository ή branch. Ενδεικτικό μήνυμα commit: `HW3: integrate trained decision tree recommender and documentation`.
-
-**Η δημιουργία αυτού του ZIP δεν ανεβάζει τίποτα στο GitHub.** Δείτε το `STAGE6_DELIVERY_NOTES.md` για την τελική λίστα ελέγχου.
