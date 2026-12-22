@@ -1,4 +1,5 @@
-# ReWear the Unexpected — Homework 3 / Εργασία 3
+# ReWear — Homework 3 / Εργασία 3
+**Live Demo:** https://endyomars.github.io/rewear-demo/
 
 **Documentation / Τεκμηρίωση:** [English](#english--homework-3) · [Ελληνικά](#ελληνικά--εργασία-3)
 
